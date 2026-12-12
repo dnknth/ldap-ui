@@ -6,10 +6,10 @@
       class="rounded mx-4 mt-2 p-3 border border-danger bg-danger/80 text-front dark:text-front"
       role="alert"
     >
-      <b>Authentication configuration problem.</b> The login credentials
-      work at the browser level but are rejected by the LDAP directory, so
-      the application cannot be used. Fix the credentials on the upstream
-      server or in the directory.
+      <b>Authentication configuration problem.</b> The login credentials work at
+      the browser level but are rejected by the LDAP directory, so the
+      application cannot be used. Fix the credentials on the upstream server or
+      in the directory.
     </div>
     <div
       v-if="probeErrors.length"
@@ -28,7 +28,16 @@
         <li v-for="(d, i) in probeWarnings" :key="i">{{ d.message }}</li>
       </ul>
     </div>
-    <login-dialog v-if="!checking && !probeErrors.length && !authTrap && !authenticated && loginDialog" @ok="init" />
+    <login-dialog
+      v-if="
+        !checking &&
+        !probeErrors.length &&
+        !authTrap &&
+        !authenticated &&
+        loginDialog
+      "
+      @ok="init"
+    />
 
     <template v-else-if="ready">
       <nav-bar
@@ -79,10 +88,18 @@ import TreeView from "./components/TreeView.vue";
 import { initState, state } from "./state";
 import { getWhoAmI, probe } from "@/generated";
 import type { Diagnostic } from "@/generated";
-import { setCredentials, clearCredentials, isAuthenticated, isExternalAuthBroken, setExternalAuthenticated, clearExternalAuthenticated } from "./auth";
+import {
+  setCredentials,
+  clearCredentials,
+  isAuthenticated,
+  isExternalAuthBroken,
+  setExternalAuthenticated,
+  clearExternalAuthenticated,
+  setExternalUsername,
+  clearExternalUsername,
+} from "./auth";
 
-const
-  treeOpen = ref(true), // Is the tree visible?
+const treeOpen = ref(true), // Is the tree visible?
   side = ref<{ kind: "oc" | "attr"; name: string }>(), // object class / attribute info in side panel
   modal = ref<string>(), // modal popup ID
   loginDialog = ref(true), // show the login dialog (only relevant when !authenticated)
@@ -118,7 +135,15 @@ async function probeExternalAuth() {
   // No external auth: either the upstream rejected/omitted the Authorization
   // header (401), or no credentials reached the directory (200 + empty DN).
   // Either way, fall back to the login dialog.
-  if (response.response?.status === 401 || response.data === "") return;
+  if (response.response?.status === 401 || response.data === "") {
+    // REMOTE_USER-only mode: the upstream pinned the username but supplied no
+    // password. Pin it in the login dialog; only the password is requested.
+    // Absent header clears any stale pin (e.g. after a deployment change).
+    const remoteUser = response.response?.headers?.get("X-Remote-User");
+    if (remoteUser) setExternalUsername(remoteUser);
+    else clearExternalUsername();
+    return;
+  }
   // A genuine server/network error cannot confirm external auth either, but it
   // is not an authentication failure, so don't prompt for a login — surface
   // the error instead.
@@ -149,8 +174,7 @@ async function probeLdap() {
     probeErrors.value = [
       {
         severity: "error",
-        message:
-          "Cannot connect to the LDAP directory. Check LDAP_URL.",
+        message: "Cannot connect to the LDAP directory. Check LDAP_URL.",
       },
     ];
     return;
@@ -199,7 +223,8 @@ button.btn {
 }
 
 select {
-  background: url(data:image/svg+xml;base64,PHN2ZyBpZD0iTGF5ZXJfMSIgZGF0YS1uYW1lPSJMYXllciAxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2IDEwIj4KICA8cG9seWdvbiBmaWxsPSJncmF5IiBwb2ludHM9IjEuNDEgNC42NyAyLjQ4IDMuMTggMy41NCA0LjY3IDEuNDEgNC42NyIgLz4KICA8cG9seWdvbiBmaWxsPSJncmF5IiBwb2ludHM9IjMuNTQgNS4zMyAyLjQ4IDYuODIgMS40MSA1LjMzIDMuNTQgNS4zMyIgLz4KPC9zdmc+) no-repeat right;
+  background: url(data:image/svg+xml;base64,PHN2ZyBpZD0iTGF5ZXJfMSIgZGF0YS1uYW1lPSJMYXllciAxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2IDEwIj4KICA8cG9seWdvbiBmaWxsPSJncmF5IiBwb2ludHM9IjEuNDEgNC42NyAyLjQ4IDMuMTggMy41NCA0LjY3IDEuNDEgNC42NyIgLz4KICA8cG9seWdvbiBmaWxsPSJncmF5IiBwb2ludHM9IjMuNTQgNS4zMyAyLjQ4IDYuODIgMS40MSA1LjMzIDMuNTQgNS4zMyIgLz4KPC9zdmc+)
+    no-repeat right;
   appearance: none;
 }
 

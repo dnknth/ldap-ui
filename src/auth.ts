@@ -24,6 +24,12 @@ const externalAuthenticated = ref(false);
 // competing over the Authorization header.
 const externalAuthBroken = ref(false);
 
+// Username pinned by an upstream REMOTE_USER header. The upstream supplied
+// only the username (no password), so the login dialog pins it and prompts
+// only for the password. Distinct from externalAuthenticated (full upstream
+// Basic auth, which skips the dialog entirely).
+const externalUsername = ref("");
+
 export function setExternalAuthenticated() {
   externalAuthenticated.value = true;
 }
@@ -32,6 +38,16 @@ export function clearExternalAuthenticated() {
   externalAuthenticated.value = false;
   externalAuthBroken.value = false;
 }
+
+export function setExternalUsername(username: string) {
+  externalUsername.value = username;
+}
+
+export function clearExternalUsername() {
+  externalUsername.value = "";
+}
+
+export const getExternalUsername = () => externalUsername.value;
 
 export function isExternalAuthBroken() {
   return externalAuthBroken.value;
@@ -97,7 +113,11 @@ export function registerAuthInterceptor(interceptClient = client) {
   // authentication, but a real data endpoint answered 401. That means the
   // forwarded credentials don't work against the directory.
   interceptClient.interceptors.response.use((response, request) => {
-    if (response.status === 401 && externalAuthenticated.value && !credentials.username) {
+    if (
+      response.status === 401 &&
+      externalAuthenticated.value &&
+      !credentials.username
+    ) {
       try {
         const url = new URL(request.url);
         if (!url.pathname.endsWith("/whoami")) {

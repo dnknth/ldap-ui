@@ -4,14 +4,17 @@ import {
   basicToken,
   clearCredentials,
   clearExternalAuthenticated,
+  clearExternalUsername,
   clearPendingCredentials,
   credentials,
+  getExternalUsername,
   isAuthenticated,
   isExternalAuthBroken,
   isExternalAuthenticated,
   registerAuthInterceptor,
   setCredentials,
   setExternalAuthenticated,
+  setExternalUsername,
   setPendingCredentials,
 } from "./auth";
 
@@ -59,21 +62,29 @@ describe("credentials store", () => {
     expect(isAuthenticated()).toBeTruthy();
     clearExternalAuthenticated();
   });
+
+  test("external username pins the login dialog without authenticating", () => {
+    clearCredentials();
+    clearExternalAuthenticated();
+    expect(getExternalUsername()).toBe("");
+    setExternalUsername("fred");
+    expect(getExternalUsername()).toBe("fred");
+    // a pinned username alone must not mark the user authenticated
+    expect(isAuthenticated()).toBeFalsy();
+    clearExternalUsername();
+    expect(getExternalUsername()).toBe("");
+  });
 });
 
 describe("basicToken", () => {
   test("encodes ASCII credentials", () => {
     // "fred:yabbadabbado" in Base64
-    expect(basicToken("fred", "yabbadabbado")).toBe(
-      "ZnJlZDp5YWJiYWRhYmJhZG8=",
-    );
+    expect(basicToken("fred", "yabbadabbado")).toBe("ZnJlZDp5YWJiYWRhYmJhZG8=");
   });
 
   test("encodes UTF-8 credentials", () => {
     // "cn=Käse,dc=de" — non-ASCII must be UTF-8 encoded, not Latin-1
-    expect(basicToken("cn=Käse,dc=de", "pw")).toBe(
-      "Y249S8Okc2UsZGM9ZGU6cHc=",
-    );
+    expect(basicToken("cn=Käse,dc=de", "pw")).toBe("Y249S8Okc2UsZGM9ZGU6cHc=");
   });
 });
 

@@ -43,7 +43,7 @@ Run the server: `make debug` (builds `statics` first) or `uv run ldap-ui --reloa
 
 - Package is `backend/ldap_ui/` (pyproject `package-dir = {"" = "backend"}`); run from repo root, not from `backend/`.
 - Stateless by design: a fresh LDAP connection per request (`ldap_connect` in `ldap_connection.py`), `bound()` unbinds in a `finally`.
-- `/api/whoami` is a **soft** endpoint: `200 ""` when unauthenticated, never 401 (prevents the browser's native Basic-auth dialog on the startup probe); the login dialog validates against it.
+- `/api/whoami` is a **soft** endpoint: `200 ""` when unauthenticated, never 401 (prevents the browser's native Basic-auth dialog on the startup probe); the login dialog validates against it. In REMOTE_USER-only mode it echoes the upstream username (from `settings.REMOTE_USER_HEADER`, default `X-Remote-User`) back in a fixed `X-Remote-User` response header so the frontend can pin the login dialog — the echo is a hint, never a substitute for password verification.
 - The app's 401s deliberately omit `WWW-Authenticate` (`app.py`/`ldap_api.py`) — it would pop the native dialog on invalid login. The header belongs to an auth-enforcing reverse proxy; the app's `whoami` probe then returns the DN and the login dialog is skipped.
 - `SCHEMA` global cache is guarded by an `anyio.Lock` via `ensure_schema()` — use that, not direct lazy init.
 - `/api/probe` surfaces `LDAP_URL` (mis)configuration as a `ProbeResult` (`ok` + `diagnostics[]`, never non-200). `ok` is **usability**, not reachability: false whenever any `severity="error"` diagnostic exists. `/api/health` maps that to 503 for Docker.
@@ -57,6 +57,7 @@ Run the server: `make debug` (builds `statics` first) or `uv run ldap-ui --reloa
 ## Frontend architecture notes
 
 - Auth is in-memory only (`src/auth.ts`): `setCredentials`/`clearCredentials`, `registerAuthInterceptor` (attaches `Authorization: Basic`), external-auth tracking, and a response interceptor that flags the "external-auth trap" (data endpoint 401s while external auth is active).
+- REMOTE_USER-only mode: when the upstream supplies only a username (no password), `probeExternalAuth` reads the `X-Remote-User` header from the whoami probe and calls `setExternalUsername`; `LoginDialog` then pins the username (disabled field) and prompts only for the password. The pin is UX only — auth still binds username+password, and it never marks the user authenticated. The header must come from a trusted reverse proxy that strips client-supplied values.
 - `App.vue` gates the login dialog on `!checking && !probeErrors.length && !authTrap && !authenticated && loginDialog`, probes `/api/probe` at startup (distinct from authentication: a failed probe means the deployment is broken, not just logged out), and renders banners for `authTrap`, `probeErrors` (red), and `probeWarnings` (amber).
 - Browser password-manager autofill fights `v-model` (it writes input.value without an `input` event, and Safari ignores `autocomplete="off"` on email-like fields). LoginDialog reads values from DOM refs at submit time as a fallback; there is no fully reliable Safari fix for `mail` fields — don't burn time "fixing" it.
 

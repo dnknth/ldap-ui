@@ -799,9 +799,19 @@ def escape_search_value(value: str, allow_wildcards: bool = False) -> str:
 
 @api.get("/whoami", tags=[Tag.MISC], operation_id="get_who_am_i")
 async def whoami(
+    request: Request,
+    response: Response,
     connection: Annotated[Connection | None, Depends(optional_authenticated)],
 ) -> str:
     "DN of the current user"
+    # REMOTE_USER-only deployments: the upstream pinned the username but
+    # supplied no password, so whoami returns an empty DN. Echo the username
+    # back in a fixed header so the frontend can pin the login dialog's
+    # username field. The header is only a hint about which username to prompt
+    # for — authentication still requires a real password bind.
+    remote_user = request.headers.get(settings.REMOTE_USER_HEADER, "")
+    if remote_user:
+        response.headers["X-Remote-User"] = remote_user
     return connection.user if connection else ""
 
 

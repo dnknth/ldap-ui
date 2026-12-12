@@ -552,6 +552,22 @@ class ReadOnlyTest(LdapMixin, unittest.TestCase):
             self.assertHTTPStatus(result)
             self.assertEqual("", result.json())
 
+    def test_get_whoami_remote_user_header(self):
+        """whoami echoes a REMOTE_USER header so the frontend can pin the
+        login username, even when no credentials are supplied."""
+        with self.client:
+            result = self.client.get("/api/whoami", headers={"X-Remote-User": "fred"})
+            self.assertHTTPStatus(result)
+            self.assertEqual("", result.json())  # still unauthenticated
+            self.assertEqual("fred", result.headers.get("X-Remote-User"))
+
+    def test_get_whoami_no_remote_user_header(self):
+        """whoami sets no X-Remote-User header when the upstream supplies none."""
+        with self.client:
+            result = self.client.get("/api/whoami")
+            self.assertHTTPStatus(result)
+            self.assertIsNone(result.headers.get("X-Remote-User"))
+
     def test_get_schema_unknown_user(self):
         """On authenticated endpoints, a user that does not exist must be
         rejected with a 401 (rate-limited, #2)."""

@@ -70,6 +70,14 @@ INSECURE_TLS = config("INSECURE_TLS", cast=_boolean, default=False)
 # DS configured to reject anonymous binds outright.
 BIND_AS_USER = config("BIND_AS_USER", cast=_boolean, default=False)
 
+# Optional reverse-proxy-provided username (REMOTE_USER). When the proxy sets
+# this header but supplies no password, the frontend pins the username in the
+# login dialog and only prompts for a password. The value must be set by a
+# trusted reverse proxy that strips client-supplied copies of the header; it
+# is only a hint about which username to prompt for, never a substitute for
+# password verification.
+REMOTE_USER_HEADER = config("REMOTE_USER_HEADER", default="X-Remote-User")
+
 
 def GET_BIND_PATTERN(username: str | None) -> str | None:
     """

@@ -7,7 +7,7 @@
     @shown="shown"
     @ok="onOk"
   >
-    <small>{{ hint }}</small>
+    <small>Authenticate against the LDAP directory.</small>
 
     <input
       ref="username"
@@ -15,6 +15,7 @@
       placeholder="Username"
       type="text"
       autocomplete="username"
+      :disabled="pinnedUsername !== ''"
       autofocus
       @keyup.enter="onOk"
     />
@@ -36,30 +37,36 @@
 import { nextTick, onMounted, ref, useTemplateRef } from "vue";
 import Modal from "./ui/Modal.vue";
 import { getWhoAmI } from "@/generated";
-import { setPendingCredentials, clearPendingCredentials } from "@/auth";
+import {
+  setPendingCredentials,
+  clearPendingCredentials,
+  getExternalUsername,
+} from "@/auth";
 
 const username = ref(""),
   password = ref(""),
   error = ref(""),
   usernameInput = useTemplateRef("username"),
   passwordInput = useTemplateRef("password"),
+  pinnedUsername = getExternalUsername(), // set by App.vue from the REMOTE_USER probe
   emit = defineEmits<{
     ok: [username: string, password: string, userDn: string];
   }>();
 
-const hint = "Authenticate against the LDAP directory.";
-
 // Force the fields empty on mount: browser password managers autofill
 // type="password" inputs on load, and the autofilled value would otherwise
-// appear already-entered (and, in some browsers, non-editable).
+// appear already-entered (and, in some browsers, non-editable). A pinned
+// username (REMOTE_USER) is kept instead of cleared.
 function resetFields() {
-  username.value = "";
+  username.value = pinnedUsername || "";
   password.value = "";
   passwordInput.value?.setAttribute("autocomplete", "new-password");
 }
 
 function focus() {
-  usernameInput.value?.focus();
+  // With a pinned username the username field is disabled, so focus the
+  // password field instead.
+  (pinnedUsername ? passwordInput : usernameInput).value?.focus();
 }
 
 // The dialog is re-created from scratch on each logout (v-if in App.vue), so
@@ -81,7 +88,8 @@ async function onOk() {
   // Read from the DOM: browser autofill sets input.value directly without an
   // `input` event, so v-model's refs can be empty even though the fields show
   // text. Falling back to the refs covers keyboard input, which does fire it.
-  const name = usernameInput.value?.value || username.value;
+  // A pinned username (REMOTE_USER) is used as-is, never re-read from the DOM.
+  const name = pinnedUsername || usernameInput.value?.value || username.value;
   const pass = passwordInput.value?.value || password.value;
   if (!name || !pass) return;
 

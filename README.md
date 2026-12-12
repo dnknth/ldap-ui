@@ -85,6 +85,7 @@ LDAP access is controlled by the following optional environment variables, possi
 - `LOGIN_ATTR`: User name attribute, defaults to `uid`.
 - `USE_TLS`: Enable TLS, defaults to true for `ldaps` connections. Set it to a non-empty string to force `STARTTLS` on `ldap` connections.
 - `BIND_AS_USER`: Bind the initial LDAP connection with the login user's credentials instead of anonymously, for directories that reject anonymous binds (e.g. FreeIPA). Requires `BIND_PATTERN` - see [Authentication methods](#authentication-methods).
+- `REMOTE_USER_HEADER`: Optional reverse-proxy header carrying the logged-in username (REMOTE_USER), defaults to `X-Remote-User`. When the proxy sets it but supplies no password, the login dialog pins the username and only prompts for a password. The header must be set by a trusted reverse proxy that strips client-supplied values; it only hints which username to prompt for, never substitutes for password verification.
 
 If `BASE_DN`/`SCHEMA_DN` are not set, they are auto-detected from the root DSA, which must be readable anonymously:
 
